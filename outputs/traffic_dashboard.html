@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Doon Traffic Twin — Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #14181c;
+    --panel: #1b2127;
+    --panel-2: #20262d;
+    --line: #2a3138;
+    --text: #edeef0;
+    --muted: #8b94a0;
+    --amber: #e8a33d;
+    --amber-dim: #6b5326;
+    --green: #4caf7d;
+    --orange: #d97b3f;
+    --red: #c1443c;
+    --blue: #3f7ea6;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #14181c; --panel: #1b2127; --text: #edeef0; --muted: #8b94a0;
+    }
+  }
+  .label { font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 600; letter-spacing: 0.02em; }
+
+  #app { display: flex; flex-direction: column; min-height: 100%; }
+
+  header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: baseline; gap: 14px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    font-size: 22px; font-weight: 700; margin: 0;
+    color: var(--text);
+  }
+  header .tag {
+    color: var(--muted); font-size: 13px;
+  }
+  header .status {
+    margin-left: auto;
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    font-size: 12.5px; color: var(--amber);
+    border: 1px solid var(--amber-dim);
+    padding: 3px 10px;
+    border-radius: 2px;
+  }
+
+  main {
+    display: flex; flex: 1; min-height: 0;
+    flex-wrap: wrap;
+  }
+
+  .rail {
+    width: 300px; flex-shrink: 0;
+    border-right: 1px solid var(--line);
+    padding: 20px;
+    overflow-y: auto;
+    background: var(--panel);
+  }
+  .section-title {
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    font-size: 13px; color: var(--muted);
+    margin: 0 0 10px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .preset-btn {
+    display: block; width: 100%; text-align: left;
+    background: var(--panel-2); color: var(--text);
+    border: none; border-left: 3px solid transparent;
+    padding: 10px 12px; margin-bottom: 6px;
+    font-family: 'Inter', sans-serif; font-size: 13px;
+    cursor: pointer; border-radius: 2px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .preset-btn:hover { background: #262d35; }
+  .preset-btn.active { border-left-color: var(--amber); background: #262d35; color: var(--amber); }
+
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  select, textarea, input[type=range] {
+    width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 2px; padding: 8px;
+    font-family: 'Inter', sans-serif; font-size: 13px;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .slider-val { font-family: 'Barlow Semi Condensed', sans-serif; color: var(--amber); font-size: 13px; }
+
+  button.primary {
+    background: var(--amber); color: #14181c; border: none;
+    font-family: 'Barlow Semi Condensed', sans-serif; font-weight: 700;
+    font-size: 13.5px; padding: 10px 14px; border-radius: 2px;
+    cursor: pointer; width: 100%;
+  }
+  button.primary:hover { background: #f2b355; }
+  button.primary:disabled { background: #4a4a4a; color: #999; cursor: not-allowed; }
+  button.ghost {
+    background: transparent; color: var(--muted); border: 1px solid var(--line);
+    font-family: 'Inter', sans-serif; font-size: 12px; padding: 7px 10px;
+    border-radius: 2px; cursor: pointer; width: 100%; margin-top: 8px;
+  }
+  button.ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .map-wrap {
+    flex: 1; min-height: 380px;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px; overflow: auto;
+    background:
+      radial-gradient(ellipse at center, #171c21 0%, #14181c 70%);
+  }
+  svg#map { max-width: 100%; height: auto; }
+
+  .bottom {
+    border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap;
+  }
+  .impact, .explain {
+    flex: 1; min-width: 280px;
+    padding: 18px 22px;
+  }
+  .impact { border-right: 1px solid var(--line); background: var(--panel); }
+  .explain { background: var(--panel-2); }
+
+  .impact-number {
+    font-family: 'Barlow Semi Condensed', sans-serif;
+    font-size: 34px; font-weight: 700; color: var(--amber);
+    line-height: 1;
+  }
+  .impact-sub { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .route-line { font-size: 12.5px; color: var(--text); margin-top: 12px; line-height: 1.6; }
+  .route-line b { color: var(--amber); font-weight: 600; }
+
+  .explain-body {
+    font-size: 13.5px; line-height: 1.6; color: var(--text);
+    min-height: 40px;
+  }
+  .explain-body.placeholder { color: var(--muted); font-style: italic; }
+  .explain-mode {
+    display: inline-block; font-size: 10.5px; font-family: 'Barlow Semi Condensed', sans-serif;
+    color: var(--muted); border: 1px solid var(--line); padding: 2px 6px; border-radius: 2px;
+    margin-bottom: 8px;
+  }
+
+  table.seg-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  table.seg-table th, table.seg-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  table.seg-table th { color: var(--muted); font-weight: 500; }
+
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-top: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 14px; height: 3px; display: inline-block; }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #333a41; border-radius: 4px; }
+
+  @media (max-width: 820px) {
+    .rail { width: 100%; border-right: none; border-bottom: 1px solid var(--line); }
+    main { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Doon Traffic Twin</h1>
+    <span class="tag">Scenario simulation control room — Dehradun road network</span>
+    <span class="status" id="genaiStatus">CHECKING GENAI…</span>
+  </header>
+
+  <main>
+    <div class="rail">
+      <div class="section-title">Preset scenarios</div>
+      <button class="preset-btn active" data-preset="baseline">Baseline — typical peak hour</button>
+      <button class="preset-btn" data-preset="rajpur_closure">Rajpur Road closed (construction)</button>
+      <button class="preset-btn" data-preset="isbt_closure">ISBT–Railway segment closed (accident)</button>
+      <button class="preset-btn" data-preset="tourist_surge">Char Dham tourist surge (+30%)</button>
+      <button class="preset-btn" data-preset="ballupur_upes_closure">Ballupur–UPES closed (landslide)</button>
+
+      <div class="section-title" style="margin-top:22px;">Custom scenario</div>
+      <div class="field">
+        <label for="closeEdge">Close a road segment</label>
+        <select id="closeEdge"><option value="">— none —</option></select>
+      </div>
+      <div class="field">
+        <label for="demandSlider">Demand multiplier: <span class="slider-val" id="demandVal">1.0×</span></label>
+        <input type="range" id="demandSlider" min="0.5" max="2" step="0.05" value="1.0">
+      </div>
+      <button class="primary" id="applyCustom">Run custom scenario</button>
+
+      <div class="section-title" style="margin-top:22px;">Ask in plain English</div>
+      <div class="field">
+        <textarea id="nlQuery" placeholder="e.g. What if Rajpur Road closes for repairs during tourist season?"></textarea>
+      </div>
+      <button class="primary" id="askBtn">Ask &amp; simulate</button>
+      <button class="ghost" id="resetBtn">Reset to baseline</button>
+    </div>
+
+    <div class="content">
+      <div class="map-wrap">
+        <svg id="map" viewBox="0 0 860 560" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="bottom">
+        <div class="impact">
+          <div class="section-title" style="border:none; margin:0 0 8px 0;">Network impact</div>
+          <div class="impact-number" id="impactPct">0%</div>
+          <div class="impact-sub" id="impactLabel">travel-time impact vs baseline (worst affected segment)</div>
+          <div class="route-line" id="routeSummary"></div>
+          <div class="legend">
+            <span><span class="swatch" style="background:#4caf7d"></span>Free-flowing</span>
+            <span><span class="swatch" style="background:#e8a33d"></span>Moderate</span>
+            <span><span class="swatch" style="background:#d97b3f"></span>Heavy</span>
+            <span><span class="swatch" style="background:#c1443c"></span>Severe</span>
+            <span><span class="swatch" style="background:#111;border-top:2px dashed #888;height:0;"></span>Closed</span>
+          </div>
+        </div>
+        <div class="explain">
+          <div class="section-title" style="border:none; margin:0 0 8px 0;">GenAI recommendation</div>
+          <div class="explain-mode" id="explainMode">—</div>
+          <div class="explain-body placeholder" id="explainBody">Run a scenario or ask a question to get a recommendation here.</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ---------------- Network model (ported from the Python prototype) ---------------- */
+const NODES = {
+  Clock_Tower:       {lat: 30.3255, lon: 78.0436},
+  Rajpur_Road_N:     {lat: 30.3554, lon: 78.0847},
+  Rajpur_Road_S:     {lat: 30.3298, lon: 78.0512},
+  ISBT:              {lat: 30.2932, lon: 78.0234},
+  Railway_Station:   {lat: 30.3165, lon: 78.0322},
+  Ballupur_Chowk:    {lat: 30.3402, lon: 78.0398},
+  Prem_Nagar:        {lat: 30.3312, lon: 77.9758},
+  UPES_Bidholi:      {lat: 30.4136, lon: 77.9585},
+  Clement_Town:      {lat: 30.2801, lon: 78.0011},
+  Sahastradhara_Rd:  {lat: 30.3667, lon: 78.1000},
+  Saharanpur_Chowk:  {lat: 30.2989, lon: 77.9998},
+  Race_Course:       {lat: 30.3103, lon: 78.0389},
+};
+
+const EDGE_DEFS = [
+  ["Clock_Tower","Rajpur_Road_S",2.1,2,30],
+  ["Rajpur_Road_S","Rajpur_Road_N",6.5,2,40],
+  ["Clock_Tower","Railway_Station",2.4,2,25],
+  ["Clock_Tower","Ballupur_Chowk",3.0,3,35],
+  ["Ballupur_Chowk","Sahastradhara_Rd",4.2,2,35],
+  ["Railway_Station","ISBT",4.8,2,30],
+  ["ISBT","Saharanpur_Chowk",3.3,2,35],
+  ["Saharanpur_Chowk","Clement_Town",3.6,2,35],
+  ["Clock_Tower","Prem_Nagar",6.0,2,35],
+  ["Prem_Nagar","Clement_Town",5.4,1,30],
+  ["Ballupur_Chowk","Race_Course",2.2,2,30],
+  ["Race_Course","Railway_Station",1.8,2,25],
+  ["Rajpur_Road_N","Sahastradhara_Rd",5.0,2,35],
+  ["Ballupur_Chowk","UPES_Bidholi",13.5,2,45],
+  ["Prem_Nagar","UPES_Bidholi",14.0,1,40],
+];
+const PER_LANE_CAP = 1800;
+const ALPHA = 0.15, BETA = 4;
+
+function buildBaseEdges() {
+  return EDGE_DEFS.map(([u,v,km,lanes,ff]) => {
+    const cap = lanes * PER_LANE_CAP;
+    const freeFlowMin = (km/ff)*60;
+    return { u, v, km, lanes, ff, cap, freeFlowMin, closed:false, volume: Math.round(cap*0.6) };
+  });
+}
+
+function bpr(freeFlowMin, vol, cap) {
+  if (cap<=0) return Infinity;
+  return freeFlowMin * (1 + ALPHA * Math.pow(vol/cap, BETA));
+}
+
+function computeTravelTimes(edges) {
+  edges.forEach(e => {
+    e.travelTime = e.closed ? Infinity : bpr(e.freeFlowMin, e.volume, e.cap);
+  });
+}
+
+function applyScenario(baseEdges, {closeEdges=[], demandMultiplier=1.0, rerouteBoost=[]}) {
+  const edges = baseEdges.map(e => ({...e}));
+  edges.forEach(e => { e.volume = Math.round(e.volume * demandMultiplier); });
+  closeEdges.forEach(([u,v]) => {
+    edges.forEach(e => { if ((e.u===u&&e.v===v)||(e.u===v&&e.v===u)) { e.closed = true; e.volume = 0; } });
+  });
+  rerouteBoost.forEach(([[u,v],factor]) => {
+    edges.forEach(e => { if (((e.u===u&&e.v===v)||(e.u===v&&e.v===u)) && !e.closed) { e.volume = Math.round(e.volume*factor); } });
+  });
+  computeTravelTimes(edges);
+  return edges;
+}
+
+function dijkstra(edges, source, target) {
+  const adj = {};
+  Object.keys(NODES).forEach(n => adj[n]=[]);
+  edges.forEach(e => {
+    if (e.closed) return;
+    adj[e.u].push({to:e.v, w:e.travelTime});
+    adj[e.v].push({to:e.u, w:e.travelTime});
+  });
+  const dist = {}, prev = {}, visited = {};
+  Object.keys(NODES).forEach(n => dist[n]=Infinity);
+  dist[source]=0;
+  const pq = [[0, source]];
+  while (pq.length) {
+    pq.sort((a,b)=>a[0]-b[0]);
+    const [d,u] = pq.shift();
+    if (visited[u]) continue;
+    visited[u]=true;
+    if (u===target) break;
+    (adj[u]||[]).forEach(({to,w}) => {
+      const nd = d+w;
+      if (nd < dist[to]) { dist[to]=nd; prev[to]=u; pq.push([nd,to]); }
+    });
+  }
+  if (dist[target]===Infinity) return {path:null, cost:Infinity};
+  const path=[target]; let cur=target;
+  while (cur!==source) { cur=prev[cur]; path.unshift(cur); }
+  return {path, cost:dist[target]};
+}
+
+/* ---------------- Presets ---------------- */
+const PRESETS = {
+  baseline: {},
+  rajpur_closure: {
+    closeEdges: [["Rajpur_Road_S","Rajpur_Road_N"]],
+    rerouteBoost: [[["Ballupur_Chowk","Sahastradhara_Rd"],1.4],[["Rajpur_Road_N","Sahastradhara_Rd"],1.5]],
+  },
+  isbt_closure: {
+    closeEdges: [["Railway_Station","ISBT"]],
+    rerouteBoost: [[["Race_Course","Railway_Station"],1.3],[["ISBT","Saharanpur_Chowk"],1.2]],
+  },
+  tourist_surge: { demandMultiplier: 1.3 },
+  ballupur_upes_closure: {
+    closeEdges: [["Ballupur_Chowk","UPES_Bidholi"]],
+    rerouteBoost: [[["Prem_Nagar","UPES_Bidholi"],1.6]],
+  },
+};
+
+/* ---------------- Rendering ---------------- */
+const svg = document.getElementById('map');
+const PAD = 70, W = 860, H = 500;
+let lons = Object.values(NODES).map(n=>n.lon), lats = Object.values(NODES).map(n=>n.lat);
+const lonMin=Math.min(...lons), lonMax=Math.max(...lons), latMin=Math.min(...lats), latMax=Math.max(...lats);
+function project(n) {
+  const x = PAD + (n.lon-lonMin)/(lonMax-lonMin) * (W-2*PAD);
+  const y = PAD + (latMax-n.lat)/(latMax-latMin) * (H-2*PAD);
+  return {x,y};
+}
+const pos = {}; Object.entries(NODES).forEach(([k,v]) => pos[k]=project(v));
+
+function congestionColor(ratio) {
+  if (ratio === Infinity) return null;
+  if (ratio < 1.15) return '#4caf7d';
+  if (ratio < 1.5) return '#e8a33d';
+  if (ratio < 2.5) return '#d97b3f';
+  return '#c1443c';
+}
+
+function renderMap(edges, highlightPath) {
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const pathSet = new Set();
+  if (highlightPath) for (let i=0;i<highlightPath.length-1;i++) pathSet.add(highlightPath[i]+'|'+highlightPath[i+1]);
+
+  edges.forEach(e => {
+    const a = pos[e.u], b = pos[e.v];
+    const ratio = e.freeFlowMin ? e.travelTime/e.freeFlowMin : 1;
+    const color = e.closed ? '#555' : congestionColor(ratio);
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1',a.x); line.setAttribute('y1',a.y);
+    line.setAttribute('x2',b.x); line.setAttribute('y2',b.y);
+    line.setAttribute('stroke', color);
+    const isHi = pathSet.has(e.u+'|'+e.v) || pathSet.has(e.v+'|'+e.u);
+    line.setAttribute('stroke-width', e.closed ? 3 : (isHi ? Math.max(3,e.lanes*1.6) : Math.max(1.5,e.lanes*1.3)));
+    if (e.closed) line.setAttribute('stroke-dasharray','7,5');
+    line.setAttribute('opacity', isHi || e.closed ? '1' : '0.55');
+    svg.appendChild(line);
+  });
+
+  Object.entries(pos).forEach(([name,p]) => {
+    const c = document.createElementNS(ns,'circle');
+    c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',5.5);
+    c.setAttribute('fill','#1b2127'); c.setAttribute('stroke','#edeef0'); c.setAttribute('stroke-width','1.5');
+    svg.appendChild(c);
+    const t = document.createElementNS(ns,'text');
+    t.setAttribute('x',p.x+9); t.setAttribute('y',p.y+4);
+    t.setAttribute('fill','#8b94a0'); t.setAttribute('font-size','11');
+    t.setAttribute('font-family',"'Barlow Semi Condensed',sans-serif");
+    t.textContent = name.replace(/_/g,' ');
+    svg.appendChild(t);
+  });
+}
+
+/* ---------------- State + scenario runner ---------------- */
+const baseEdges = buildBaseEdges();
+computeTravelTimes(baseEdges);
+const baselineEdges = applyScenario(baseEdges, {});
+
+function worstImpact(edges, baseline) {
+  let worstRatio = 1, worstSeg = null;
+  edges.forEach(e => {
+    if (e.travelTime===Infinity) return;
+    const ratio = e.freeFlowMin ? e.travelTime/e.freeFlowMin : 1;
+    if (ratio > worstRatio) { worstRatio = ratio; worstSeg = e.u.replace(/_/g,' ')+' \u2194 '+e.v.replace(/_/g,' '); }
+  });
+  return {pct: (worstRatio-1)*100, seg: worstSeg};
+}
+
+function runScenario(scenario, opts={}) {
+  const edges = applyScenario(baseEdges, scenario);
+  const impact = worstImpact(edges, baselineEdges);
+  document.getElementById('impactPct').textContent = (impact.pct>=0?'+':'') + impact.pct.toFixed(1) + '%';
+  document.getElementById('impactLabel').textContent = impact.seg
+    ? 'travel-time impact on ' + impact.seg
+    : 'no significant change vs baseline';
+
+  // Try a representative long route to show rerouting
+  const from='Rajpur_Road_N', to='ISBT';
+  const before = dijkstra(baselineEdges, from, to);
+  const after = dijkstra(edges, from, to);
+  const fmt = r => r.path ? r.path.map(n=>n.replace(/_/g,' ')).join(' \u2192 ') + ' (' + r.cost.toFixed(1) + ' min)' : 'no route available';
+  document.getElementById('routeSummary').innerHTML =
+    '<b>Sample route</b> ' + from.replace(/_/g,' ') + ' \u2192 ' + to.replace(/_/g,' ') + '<br>' +
+    'Baseline: ' + fmt(before) + '<br>' +
+    'Scenario: ' + fmt(after);
+
+  renderMap(edges, after.path);
+  return {edges, impact, before, after};
+}
+
+/* ---------------- UI wiring ---------------- */
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const key = btn.dataset.preset;
+    const result = runScenario(PRESETS[key]);
+    setExplanation('preset', key, result);
+  });
+});
+
+const closeEdgeSelect = document.getElementById('closeEdge');
+EDGE_DEFS.forEach(([u,v]) => {
+  const opt = document.createElement('option');
+  opt.value = u+'|'+v;
+  opt.textContent = u.replace(/_/g,' ') + ' \u2194 ' + v.replace(/_/g,' ');
+  closeEdgeSelect.appendChild(opt);
+});
+
+const demandSlider = document.getElementById('demandSlider');
+demandSlider.addEventListener('input', () => {
+  document.getElementById('demandVal').textContent = parseFloat(demandSlider.value).toFixed(2)+'\u00d7';
+});
+
+document.getElementById('applyCustom').addEventListener('click', () => {
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  const scenario = { demandMultiplier: parseFloat(demandSlider.value) };
+  if (closeEdgeSelect.value) {
+    const [u,v] = closeEdgeSelect.value.split('|');
+    scenario.closeEdges = [[u,v]];
+  }
+  const result = runScenario(scenario);
+  setExplanation('custom', null, result, scenario);
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector('[data-preset="baseline"]').classList.add('active');
+  closeEdgeSelect.value = '';
+  demandSlider.value = 1.0;
+  document.getElementById('demandVal').textContent = '1.00\u00d7';
+  const result = runScenario({});
+  document.getElementById('explainBody').textContent = 'Run a scenario or ask a question to get a recommendation here.';
+  document.getElementById('explainBody').classList.add('placeholder');
+  document.getElementById('explainMode').textContent = '\u2014';
+});
+
+/* ---------------- GenAI (sample capability) ---------------- */
+let sampleFn = null;
+(async () => {
+  try {
+    sampleFn = await claude.use('sample');
+  } catch(e) { sampleFn = null; }
+  document.getElementById('genaiStatus').textContent = sampleFn ? 'GENAI: LIVE (CLAUDE)' : 'GENAI: OFFLINE (RULE-BASED)';
+})();
+
+function ruleBasedExplain(impact, before, after) {
+  if (!impact.seg) {
+    return "This scenario doesn't create a significant bottleneck — network-wide travel times stay close to baseline.";
+  }
+  return `The simulation shows the ${impact.seg} segment absorbing the most extra load, with travel time rising roughly ${impact.pct.toFixed(0)}% above free-flow conditions. ` +
+    `A representative long-distance route now costs ${after.cost.toFixed(1)} minutes versus ${before.cost.toFixed(1)} minutes at baseline. ` +
+    `Recommendation: pre-position traffic personnel near the affected junction and push advance alerts to commuters before the change takes effect.`;
+}
+
+async function setExplanation(kind, presetKey, result, customScenario) {
+  const body = document.getElementById('explainBody');
+  const modeTag = document.getElementById('explainMode');
+  body.classList.remove('placeholder');
+  body.textContent = 'Generating recommendation…';
+
+  const scenarioDesc = kind==='preset'
+    ? presetKey.replace(/_/g,' ')
+    : 'custom scenario (' + JSON.stringify(customScenario) + ')';
+
+  if (sampleFn) {
+    modeTag.textContent = 'LIVE CLAUDE';
+    try {
+      const prompt = `You are a traffic planning assistant for Dehradun, India. A simulation was just run for this scenario: "${scenarioDesc}".
+Worst affected segment: ${result.impact.seg || 'none'}, travel-time impact: ${result.impact.pct.toFixed(1)}%.
+Sample route Rajpur Road N -> ISBT: baseline ${result.before.cost.toFixed(1)} min, scenario ${result.after.cost.toFixed(1)} min.
+Write a short (under 90 words), plain-language recommendation for a traffic authority official: what changes, and one practical action to take. No jargon, no headers.`;
+      const res = await sampleFn(prompt, { modelTier: 'quick' });
+      body.textContent = res.text;
+    } catch (e) {
+      modeTag.textContent = 'RULE-BASED (GENAI CALL FAILED)';
+      body.textContent = ruleBasedExplain(result.impact, result.before, result.after);
+    }
+  } else {
+    modeTag.textContent = 'RULE-BASED FALLBACK';
+    body.textContent = ruleBasedExplain(result.impact, result.before, result.after);
+  }
+}
+
+document.getElementById('askBtn').addEventListener('click', async () => {
+  const q = document.getElementById('nlQuery').value.trim();
+  if (!q) return;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  const askBtn = document.getElementById('askBtn');
+  askBtn.disabled = true; askBtn.textContent = 'Parsing…';
+
+  const nodeList = Object.keys(NODES).join(', ');
+  let scenario = { closeEdges: [], demandMultiplier: 1.0, rerouteBoost: [] };
+
+  if (sampleFn) {
+    try {
+      const parsePrompt = `Convert this Dehradun traffic what-if question into a JSON object with keys:
+closeEdges (array of [nodeA,nodeB] pairs of ROAD SEGMENTS to close),
+demandMultiplier (number, 1.0 = no change, >1 = more traffic e.g. tourist season).
+Only use these exact node names: ${nodeList}.
+Only use these exact valid segment pairs (in either order): ${EDGE_DEFS.map(e=>e[0]+'-'+e[1]).join(', ')}.
+Question: "${q}"
+Respond with ONLY the JSON object, nothing else.`;
+      const parsed = await sampleFn.json(parsePrompt, { modelTier: 'quick' });
+      scenario.closeEdges = parsed.closeEdges || [];
+      scenario.demandMultiplier = parsed.demandMultiplier || 1.0;
+    } catch (e) {
+      scenario = ruleBasedParse(q);
+    }
+  } else {
+    scenario = ruleBasedParse(q);
+  }
+
+  askBtn.textContent = 'Simulating…';
+  const result = runScenario(scenario);
+  await setExplanation('custom', null, result, {query:q, ...scenario});
+  askBtn.disabled = false; askBtn.textContent = 'Ask & simulate';
+});
+
+function ruleBasedParse(q) {
+  const s = q.toLowerCase();
+  const scenario = { closeEdges: [], demandMultiplier: 1.0, rerouteBoost: [] };
+  if (s.includes('rajpur') && (s.includes('clos')||s.includes('construction')||s.includes('repair'))) {
+    scenario.closeEdges.push(['Rajpur_Road_S','Rajpur_Road_N']);
+    scenario.rerouteBoost.push([['Ballupur_Chowk','Sahastradhara_Rd'],1.4],[['Rajpur_Road_N','Sahastradhara_Rd'],1.5]);
+  }
+  if (s.includes('isbt') && s.includes('clos')) {
+    scenario.closeEdges.push(['Railway_Station','ISBT']);
+  }
+  if (s.includes('tourist') || s.includes('char dham') || s.includes('season')) {
+    scenario.demandMultiplier = 1.3;
+  }
+  return scenario;
+}
+
+/* ---------------- Init ---------------- */
+runScenario({});
+</script>
+</body>
+</html>

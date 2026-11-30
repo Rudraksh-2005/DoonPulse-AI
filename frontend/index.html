@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DoonPulse AI — Dehradun What-If Traffic Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+  <!-- Full-Screen Interactive Map Canvas -->
+  <div id="leafletMap"></div>
+
+  <!-- Floating Top-Left Brand + Scenario Studio -->
+  <aside class="glass-panel">
+    <!-- Brand Header -->
+    <div class="panel-header">
+      <div class="brand">
+        <div class="brand-logo">
+          <span class="pulse-ring"></span>
+          <span>⚡</span>
+        </div>
+        <div>
+          <h1>DoonPulse <span class="accent">AI</span></h1>
+          <p class="tagline">Dehradun "What-If" Traffic &amp; Commute Simulator</p>
+        </div>
+      </div>
+      <button class="btn-icon" id="resetBtn" title="Reset to Normal Flow">↺</button>
+    </div>
+
+    <!-- Why this exists badge -->
+    <div class="purpose-pill">
+      <span>🔮</span>
+      <span>Simulate <b>future</b> roadblocks, weather &amp; tourist rushes before they happen.</span>
+    </div>
+
+    <!-- Scrollable Studio Body -->
+    <div class="panel-body">
+
+      <!-- 1. Trip Route & Live Time Comparison -->
+      <div class="studio-card">
+        <div class="card-label">
+          <span>📍 Your Trip</span>
+          <span class="time-compare" id="timeCompareBadge">
+            <span class="time-normal" id="normalTimeVal">-- min</span>
+            <span class="arrow">➔</span>
+            <span class="time-sim" id="simTimeVal">-- min</span>
+          </span>
+        </div>
+        <div class="trip-selectors">
+          <div class="select-wrap">
+            <span class="dot-indicator green"></span>
+            <select id="originSelect" aria-label="Start location"></select>
+          </div>
+          <button class="btn-swap" id="swapBtn" title="Swap Start & Destination">⇅</button>
+          <div class="select-wrap">
+            <span class="dot-indicator red"></span>
+            <select id="destSelect" aria-label="Destination"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Interactive "What-If" Scenario Toggles -->
+      <div class="studio-card">
+        <div class="card-label">
+          <span>🎛️ Test a "What-If" Scenario</span>
+          <span class="badge-live" id="activeScenarioTag">Normal Day</span>
+        </div>
+
+        <div class="scenario-grid">
+          <button class="scenario-btn active" data-preset="normal">
+            <span class="s-icon">☀️</span>
+            <span class="s-name">Normal Day</span>
+          </button>
+          <button class="scenario-btn" data-preset="tourist">
+            <span class="s-icon">🏔️</span>
+            <span class="s-name">Tourist Rush</span>
+          </button>
+          <button class="scenario-btn" data-preset="landslide">
+            <span class="s-icon">🌧️</span>
+            <span class="s-name">UPES Landslide</span>
+          </button>
+          <button class="scenario-btn" data-preset="rajpur">
+            <span class="s-icon">🚧</span>
+            <span class="s-name">Rajpur Closed</span>
+          </button>
+        </div>
+
+        <!-- Live Traffic Surge Slider -->
+        <div class="slider-section">
+          <div class="slider-header">
+            <span>🚗 City Traffic Volume</span>
+            <span class="slider-val" id="surgeValueLabel">1.0x (Normal)</span>
+          </div>
+          <input type="range" id="surgeSlider" min="0.8" max="1.6" step="0.05" value="1.0" />
+          <div class="slider-ticks">
+            <span>Light</span>
+            <span>Normal</span>
+            <span>Peak</span>
+            <span>Gridlock</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. AI Copilot Insight & Chat -->
+      <div class="studio-card ai-card">
+        <div class="card-label">
+          <span>🤖 AI Traffic Advisor</span>
+          <span class="ai-status-dot"></span>
+        </div>
+        <div class="ai-response-box" id="aiResponseBox">
+          <p class="ai-greeting">
+            Pick a scenario above, drag the traffic slider, or ask me anything like:
+            <i>"What if Rajpur Road closes during weekend?"</i>
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Bottom AI Prompt Bar -->
+    <div class="prompt-footer">
+      <input type="text" id="queryInput" placeholder="Ask AI: e.g. Heavy rain near UPES..." autocomplete="off" />
+      <button id="sendBtn" class="btn-ask" title="Ask AI">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <line x1="22" y1="2" x2="11" y2="13" />
+          <polygon points="22 2 15 22 11 13 2 9 22 2" />
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Floating Top-Right City Pulse Pill -->
+  <div class="city-pulse-pill" id="cityPulsePill">
+    <span class="pulse-dot green" id="statusDot"></span>
+    <div class="pulse-text">
+      <div class="pulse-title" id="statusScenarioName">City Flow: Smooth</div>
+      <div class="pulse-sub" id="statusMetrics">Click any road on the map to block/unblock it</div>
+    </div>
+  </div>
+
+  <!-- Floating Bottom-Right Minimal Legend -->
+  <div class="floating-legend">
+    <span class="leg"><i class="c-route"></i> Your Route</span>
+    <span class="leg"><i class="c-green"></i> Smooth</span>
+    <span class="leg"><i class="c-amber"></i> Busy</span>
+    <span class="leg"><i class="c-red"></i> Jammed</span>
+    <span class="leg"><i class="c-closed"></i> Blocked</span>
+  </div>
+
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+
+</html>
